@@ -1,0 +1,27 @@
+{
+  "name": "marigold-merge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Idempotent ingest-and-merge service for care-gap outreach (synthetic data only)",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "ingest:bundled": "tsx src/cli/ingest-bundled.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

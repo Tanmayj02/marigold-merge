@@ -1,0 +1,286 @@
+{
+ "snapshot_date": "2026-12-09",
+ "page": 5,
+ "page_size": 25,
+ "total_pages": 5,
+ "next_page": null,
+ "data": [
+  {
+   "member_id": "SYN-M-104649",
+   "first_name": "Dolores",
+   "last_name": "Abernathy",
+   "sex": "M",
+   "birth_year": 1957,
+   "preferred_language": "en",
+   "phone": "(216) 555-0110",
+   "care_manager": "Huang J.",
+   "risk_score": 3.75,
+   "open_gaps": [
+    "GSD"
+   ],
+   "last_contact_at": "2026-12-01T15:49:00Z",
+   "last_contact_outcome": "wrong_number",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-898430",
+   "first_name": "Raymond",
+   "last_name": "Oyelaran",
+   "sex": "F",
+   "birth_year": 1974,
+   "preferred_language": "en",
+   "phone": "(216) 555-0119",
+   "care_manager": "Brooks T.",
+   "risk_score": 2.25,
+   "open_gaps": [
+    "CBP"
+   ],
+   "last_contact_at": "2026-12-02T16:44:00Z",
+   "last_contact_outcome": "reached",
+   "outreach_opt_out": "0",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-244092",
+   "first_name": "Celeste",
+   "last_name": "Gutierrez",
+   "sex": "M",
+   "birth_year": 1965,
+   "preferred_language": "en",
+   "phone": "(216) 555-0186",
+   "care_manager": "Chandra P.",
+   "risk_score": 1.39,
+   "open_gaps": [
+    "GSD",
+    "CBP"
+   ],
+   "last_contact_at": "2026-09-09T16:48:00Z",
+   "last_contact_outcome": "wrong_number",
+   "outreach_opt_out": "0",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-387142",
+   "first_name": "Kenji",
+   "last_name": "Ellsworth",
+   "sex": "F",
+   "birth_year": 1979,
+   "preferred_language": "en",
+   "phone": "(216) 555-0109",
+   "care_manager": "Ito M.",
+   "risk_score": 0.64,
+   "open_gaps": [
+    "CBP",
+    "GSD"
+   ],
+   "last_contact_at": "2026-10-17T20:36:00Z",
+   "last_contact_outcome": "reached",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-392166",
+   "first_name": "Alejandro",
+   "last_name": "Kimura",
+   "sex": "F",
+   "birth_year": 1960,
+   "preferred_language": "en",
+   "phone": "(216) 555-0191",
+   "care_manager": "Chandra P.",
+   "risk_score": 1.45,
+   "open_gaps": [
+    "CBP",
+    "GSD"
+   ],
+   "last_contact_at": "2026-10-25T21:30:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-531466",
+   "first_name": "Ophelia",
+   "last_name": "Mayfield",
+   "sex": "F",
+   "birth_year": 1957,
+   "preferred_language": "es",
+   "phone": "(216) 555-0108",
+   "care_manager": "Chandra P.",
+   "risk_score": 1.55,
+   "open_gaps": [
+    "CBP",
+    "BCS-E"
+   ],
+   "last_contact_at": "2026-08-20T23:51:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-459591",
+   "first_name": "Desmond",
+   "last_name": "Thibodeaux",
+   "sex": "F",
+   "birth_year": 1948,
+   "preferred_language": "en",
+   "phone": "(216) 555-0106",
+   "care_manager": "Chandra P.",
+   "risk_score": 1.49,
+   "open_gaps": [
+    "CBP"
+   ],
+   "last_contact_at": "2026-09-15T21:42:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-186887",
+   "first_name": "Marisol",
+   "last_name": "Dunmore",
+   "sex": "F",
+   "birth_year": 1968,
+   "preferred_language": "es",
+   "phone": "(216) 555-0178",
+   "care_manager": "Farouk S.",
+   "risk_score": 0.79,
+   "open_gaps": [
+    "CBP",
+    "BCS-E",
+    "GSD"
+   ],
+   "last_contact_at": "2026-11-18T17:04:00Z",
+   "last_contact_outcome": "wrong_number",
+   "outreach_opt_out": "",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-677983",
+   "first_name": "Darnell",
+   "last_name": "Hollingsworth",
+   "sex": "F",
+   "birth_year": 1977,
+   "preferred_language": "es",
+   "phone": "(216) 555-0181",
+   "care_manager": "Brooks T.",
+   "risk_score": 3.41,
+   "open_gaps": [
+    "CBP"
+   ],
+   "last_contact_at": "2026-10-10T19:07:00Z",
+   "last_contact_outcome": "no_answer",
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-606246",
+   "first_name": "Curtis",
+   "last_name": "Fairweather",
+   "sex": "M",
+   "birth_year": 1980,
+   "preferred_language": "en",
+   "phone": "(216) 555-0134",
+   "care_manager": "Huang J.",
+   "risk_score": 0.72,
+   "open_gaps": [
+    "CBP"
+   ],
+   "last_contact_at": "2026-08-11T18:15:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-299725",
+   "first_name": "Ophelia",
+   "last_name": "Oyelaran",
+   "sex": "M",
+   "birth_year": 1960,
+   "preferred_language": "en",
+   "phone": "(216) 555-0192",
+   "care_manager": "Brooks T.",
+   "risk_score": 1.85,
+   "open_gaps": [
+    "GSD"
+   ],
+   "last_contact_at": "2026-09-09T20:27:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-881517",
+   "first_name": "Celeste",
+   "last_name": "Abernathy",
+   "sex": "M",
+   "birth_year": 1971,
+   "preferred_language": "es",
+   "phone": "(216) 555-0199",
+   "care_manager": "Huang J.",
+   "risk_score": 3.47,
+   "open_gaps": [
+    "GSD",
+    "CBP"
+   ],
+   "last_contact_at": "2026-10-26T17:17:00Z",
+   "last_contact_outcome": "wrong_number",
+   "outreach_opt_out": "yes",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-427696",
+   "first_name": "Lucia",
+   "last_name": "Yarbrough",
+   "sex": "M",
+   "birth_year": 1965,
+   "preferred_language": "en",
+   "phone": "(216) 555-0197",
+   "care_manager": "Huang J.",
+   "risk_score": 1.7,
+   "open_gaps": [
+    "GSD"
+   ],
+   "last_contact_at": "2026-10-31T18:30:00Z",
+   "last_contact_outcome": "voicemail",
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-968826",
+   "first_name": "Irene",
+   "last_name": "Rasmussen",
+   "sex": "F",
+   "birth_year": 1946,
+   "preferred_language": "en",
+   "phone": "(216) 555-0145",
+   "care_manager": "Ito M.",
+   "risk_score": 1.65,
+   "open_gaps": [
+    "CBP"
+   ],
+   "last_contact_at": "2026-08-21T19:46:00Z",
+   "last_contact_outcome": "reached",
+   "outreach_opt_out": "no",
+   "deceased_date": null
+  },
+  {
+   "member_id": "SYN-M-510728",
+   "first_name": "William",
+   "last_name": "Yarbrough",
+   "sex": "F",
+   "birth_year": 1946,
+   "preferred_language": "es",
+   "phone": "(216) 555-0135",
+   "care_manager": "Brooks T.",
+   "risk_score": 0.87,
+   "open_gaps": [
+    "CBP"
+   ],
+   "last_contact_at": null,
+   "last_contact_outcome": null,
+   "outreach_opt_out": "N",
+   "deceased_date": null
+  }
+ ]
+}
