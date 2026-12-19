@@ -4,7 +4,7 @@ Idempotent ingest-and-merge service for care-gap outreach at Marigold Valley Hea
 It ingests the paginated member export and the recent-claims feed, merges them into one golden record per real member,
 and serves member lookup, care-manager lists and a prioritised worklist. **All data is synthetic.**
 
-- **Deployed:** `<DEPLOYED_URL>` (admin/status view at `/admin`). Hosted on Render's free tier with Neon Postgres: the first request after 15 min idle takes ~30–60 s while the instance wakes.
+- **Deployed:** https://marigold-merge.onrender.com (admin/status view at [/admin](https://marigold-merge.onrender.com/admin); API key shared with reviewers separately). Hosted on Render's free tier with Neon Postgres: the first request after 15 min idle takes ~30–60 s while the instance wakes.
 - Stack: TypeScript, Fastify 5, PostgreSQL (row-level security), Docker
 
 ## Run it
