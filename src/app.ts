@@ -132,6 +132,7 @@ export function buildApp() {
         ordering: ["not reached within cooldown", "open gap count desc", "risk_score desc", "last contact oldest first", "golden_id"],
         callable: all.filter((g) => g.status === "callable").sort(worklistOrder).slice(0, limit).map(view),
         needs_contact_info: all.filter((g) => g.status === "needs_contact_info").sort(worklistOrder).slice(0, limit).map(view),
+        held_for_review: all.filter((g) => g.status === "needs_review").length, // never callable; see review queue
       };
     });
 

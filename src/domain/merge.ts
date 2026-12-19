@@ -17,7 +17,7 @@ export interface MergeConfig {
   cooldownDays: number;
 }
 
-export type WorklistStatus = "callable" | "needs_contact_info" | "excluded";
+export type WorklistStatus = "callable" | "needs_contact_info" | "needs_review" | "excluded";
 
 export interface GoldenMember {
   golden_id: string;
@@ -110,9 +110,11 @@ export function mergeAll(records: MemberRecord[], claims: ClaimRecord[], outcome
   const identityChanged = new Set<string>();
   for (const [id, vs] of versions) {
     const cur = latest.get(id)!;
-    const consent = [...vs].sort((a, b) => cmpStr(b.consent_at ?? eventAt(b), a.consent_at ?? eventAt(a)) || Number(b.opted_out) - Number(a.opted_out))[0];
+    // Per Omar: if ANY version says opted out / revoked, do not contact until the consent owner confirms.
+    // (Consent is the one field where "newest wins" does not apply.)
+    const optedOut = vs.some((v) => v.opted_out);
     const deceased = vs.map((v) => v.deceased_date).filter(Boolean).sort()[0] ?? null;
-    latest.set(id, { ...cur, opted_out: consent.opted_out, deceased_date: deceased });
+    latest.set(id, { ...cur, opted_out: optedOut, deceased_date: deceased });
     // Same source id, different person (surname / birth year / sex changed): flag for review.
     if (new Set(vs.map((v) => `${normalizeName(v.last_name)}|${v.birth_year}|${v.sex}`)).size > 1) {
       identityChanged.add(id);
@@ -215,6 +217,8 @@ export function mergeAll(records: MemberRecord[], claims: ClaimRecord[], outcome
     if (optedOut) reasons.push("opted_out");
     if (gapSet.size === 0) reasons.push("no_open_gaps");
     let status: WorklistStatus = reasons.length ? "excluded" : "callable";
+    // Same member_id now describes a different person: hold back from outreach until reviewed (agreed with Omar).
+    if (status === "callable" && ms.some((m) => identityChanged.has(m.member_id))) { status = "needs_review"; reasons.push("identity_changed_across_versions"); }
     if (status === "callable") {
       if (!phone) { status = "needs_contact_info"; reasons.push("no_valid_phone"); }
       else if (lastOutcome === "wrong_number") { status = "needs_contact_info"; reasons.push("last_outcome_wrong_number"); }

@@ -36,6 +36,9 @@ test("v1+v2: newer v2 wins, older v2 loses, revoked consent and deceased exclude
   assert.ok(teresa.status_reasons.includes("opted_out"));
   const luis = g(res, "SYN-M-921154"); // v2 emitted 12-08 is older than the 12-09 v1 snapshot
   assert.equal(luis.first_name, "Nadine");
+  assert.equal(luis.status, "needs_review"); // same id, different person across versions -> held back
+  assert.equal(g(res, "SYN-M-361859").status, "needs_review");
+  assert.equal(g(res, "SYN-M-990101").status, "callable");
   assert.equal(g(res, "SYN-M-538825").status, "excluded"); // deceased
   assert.deepEqual(g(res, "SYN-M-361859").open_gaps, ["BCS-E"]);
   assert.ok(teresa.conflicts.includes("identity_changed_across_versions"));
@@ -51,4 +54,13 @@ test("no regression: v1-only output unchanged by the v2 code path", () => {
   const res = mergeAll(v1(), [], [], cfg);
   assert.equal(res.golden.length, 112);
   assert.equal(res.golden.filter((x) => x.source_member_ids.length > 1).length, 3);
+});
+
+test("consent: any opted-out version means do-not-contact, even if a newer version grants", () => {
+  const base = v1().find((m) => m.member_id === "SYN-M-711613")!;
+  const oldOptOut = { ...base, opted_out: true, content_hash: "a" };
+  const newer = { ...base, schema_version: 2 as const, event_at: "2026-12-14T08:00:00.000Z", snapshot_date: "2026-12-14", consent_at: "2026-12-14T08:00:00.000Z", opted_out: false, content_hash: "b" };
+  const res = mergeAll([oldOptOut, newer], [], [], cfg);
+  assert.equal(res.golden[0].opted_out, true);
+  assert.equal(res.golden[0].status, "excluded");
 });
