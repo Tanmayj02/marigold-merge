@@ -61,9 +61,13 @@ export function goldenIdFor(cfg: MergeConfig, anchorMemberId: string): string {
 const cmpStr = (a: string | null, b: string | null) => (a ?? "").localeCompare(b ?? "");
 
 /** Newest-by-event-time ordering: snapshot date, then last contact, then member_id as the deterministic tie-break. */
+const eventAt = (r: MemberRecord) => r.event_at ?? `${r.snapshot_date}T00:00:00.000Z`;
+
 function recencyOrder(a: MemberRecord, b: MemberRecord): number {
   return (
-    cmpStr(b.snapshot_date, a.snapshot_date) ||
+    cmpStr(eventAt(b), eventAt(a)) ||
+    (b.record_version ?? -1) - (a.record_version ?? -1) ||
+    (b.schema_version ?? 1) - (a.schema_version ?? 1) ||
     cmpStr(b.last_contact_at, a.last_contact_at) ||
     a.member_id.localeCompare(b.member_id) ||
     a.content_hash.localeCompare(b.content_hash)
@@ -93,8 +97,28 @@ class UnionFind {
  */
 export function mergeAll(records: MemberRecord[], claims: ClaimRecord[], outcomes: OutcomeEvent[], cfg: MergeConfig): MergeResult {
   // 1. One current version per source member_id: newest by event time, never by arrival.
+  //    Safety facts are resolved across *all* versions of the id, not just the newest record:
+  //    consent = newest consent event (tie -> opted out); deceased = any version reports it.
   const latest = new Map<string, MemberRecord>();
-  for (const r of [...records].sort(recencyOrder)) if (!latest.has(r.member_id)) latest.set(r.member_id, r);
+  const versions = new Map<string, MemberRecord[]>();
+  for (const r of [...records].sort(recencyOrder)) {
+    if (!latest.has(r.member_id)) latest.set(r.member_id, r);
+    if (!versions.has(r.member_id)) versions.set(r.member_id, []);
+    versions.get(r.member_id)!.push(r);
+  }
+  const review: ReviewCandidate[] = [];
+  const identityChanged = new Set<string>();
+  for (const [id, vs] of versions) {
+    const cur = latest.get(id)!;
+    const consent = [...vs].sort((a, b) => cmpStr(b.consent_at ?? eventAt(b), a.consent_at ?? eventAt(a)) || Number(b.opted_out) - Number(a.opted_out))[0];
+    const deceased = vs.map((v) => v.deceased_date).filter(Boolean).sort()[0] ?? null;
+    latest.set(id, { ...cur, opted_out: consent.opted_out, deceased_date: deceased });
+    // Same source id, different person (surname / birth year / sex changed): flag for review.
+    if (new Set(vs.map((v) => `${normalizeName(v.last_name)}|${v.birth_year}|${v.sex}`)).size > 1) {
+      identityChanged.add(id);
+      review.push({ member_id_a: id, member_id_b: id, reason: "same_member_id_demographics_changed_across_versions" });
+    }
+  }
   const members = [...latest.values()].sort((a, b) => a.member_id.localeCompare(b.member_id));
 
   // 2. Blocking + matching. Auto-merge only on a strong match; near misses go to review.
@@ -105,7 +129,6 @@ export function mergeAll(records: MemberRecord[], claims: ClaimRecord[], outcome
     blocks.get(key)!.push(m);
   }
   const uf = new UnionFind();
-  const review: ReviewCandidate[] = [];
   for (const m of members) uf.find(m.member_id);
   for (const block of blocks.values()) {
     for (let i = 0; i < block.length; i++) for (let j = i + 1; j < block.length; j++) {
@@ -221,7 +244,7 @@ export function mergeAll(records: MemberRecord[], claims: ClaimRecord[], outcome
       status_reasons: reasons,
       recently_contacted: recently,
       provenance,
-      conflicts: ms.length > 1 ? conflicts : [],
+      conflicts: [...(ms.length > 1 ? conflicts : []), ...(ms.some((m) => identityChanged.has(m.member_id)) ? ["identity_changed_across_versions"] : [])],
     });
   }
   golden.sort((a, b) => a.golden_id.localeCompare(b.golden_id));

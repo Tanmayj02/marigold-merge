@@ -2,7 +2,7 @@ import type pg from "pg";
 import { config } from "./config.js";
 import { withTenant } from "./db.js";
 import { mergeAll, type OutcomeEvent } from "./domain/merge.js";
-import { normalizeClaim, normalizeMember, sha256, canonicalJson, type ClaimRecord, type MemberRecord } from "./domain/normalize.js";
+import { detectSchema, normalizeClaim, normalizeMember, normalizeMemberV2, sha256, canonicalJson, type ClaimRecord, type MemberRecord, type Result } from "./domain/normalize.js";
 import { inc, setGauge } from "./metrics.js";
 
 export interface IngestSummary {
@@ -19,13 +19,13 @@ export class BadPayload extends Error {}
  * If anything fails the whole run rolls back, so a retry is always safe.
  */
 export async function ingest(tenantId: string, source: "members" | "claims", payload: unknown, label: string, actor: string): Promise<IngestSummary> {
-  if (!payload || typeof payload !== "object" || !Array.isArray((payload as { data?: unknown }).data)) {
-    throw new BadPayload("payload must be an export object with a data array");
+  // v1 = paginated envelope {snapshot_date, page, data:[...]}; v2 = bare array (or {data:[...]}). Rows may mix formats.
+  const body = Array.isArray(payload) ? { data: payload } : payload;
+  if (!body || typeof body !== "object" || !Array.isArray((body as { data?: unknown }).data)) {
+    throw new BadPayload("payload must be an array of rows or an export object with a data array");
   }
-  const p = payload as { data: unknown[]; snapshot_date?: string; page?: number };
-  if (source === "members" && (typeof p.snapshot_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.snapshot_date))) {
-    throw new BadPayload("member export must carry snapshot_date (YYYY-MM-DD)");
-  }
+  const p = body as { data: unknown[]; snapshot_date?: string; page?: number };
+  const snap = typeof p.snapshot_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.snapshot_date) ? p.snapshot_date : null;
   return withTenant(tenantId, async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [tenantId]);
     const run = await c.query<{ run_id: string }>(
@@ -35,22 +35,35 @@ export async function ingest(tenantId: string, source: "members" | "claims", pay
     const runId = run.rows[0].run_id;
     let fresh = 0, dup = 0, rejected = 0;
     for (const [i, row] of p.data.entries()) {
-      const ref = source === "members" ? `page ${p.page ?? "?"} row ${i + 1}` : `row ${i + 1}`;
-      const n = source === "members" ? normalizeMember(row, p.snapshot_date!) : normalizeClaim(row);
+      const ref = source === "members" && p.page ? `page ${p.page} row ${i + 1}` : `row ${i + 1}`;
+      let n: Result<MemberRecord | ClaimRecord>;
+      if (source === "claims") n = normalizeClaim(row);
+      else {
+        const v = detectSchema(row);
+        n = v === 2 ? normalizeMemberV2(row)
+          : v === 1 ? (snap ? normalizeMember(row, snap) : { ok: false, reason: "v1_row_without_snapshot_date" })
+          : { ok: false, reason: "unknown_member_schema" };
+      }
       if (!n.ok) {
         rejected++;
         await c.query("INSERT INTO rejected_rows (tenant_id, run_id, source, row_ref, reason) VALUES ($1,$2,$3,$4,$5)", [tenantId, runId, source, ref, n.reason]);
         continue;
       }
-      const r = source === "members"
-        ? await c.query(
-          `INSERT INTO raw_member_records (tenant_id, member_id, content_hash, snapshot_date, record, payload, first_run_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-          [tenantId, (n.value as MemberRecord).member_id, (n.value as MemberRecord).content_hash, p.snapshot_date, n.value, row, runId])
-        : await c.query(
+      let r;
+      if (source === "members") {
+        const m = n.value as MemberRecord;
+        r = await c.query(
+          `INSERT INTO raw_member_records (tenant_id, member_id, content_hash, snapshot_date, schema_version, record, payload, first_run_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+          [tenantId, m.member_id, m.content_hash, m.snapshot_date, m.schema_version, m, row, runId]);
+        inc("ingest_member_rows_by_schema_total", { schema: `v${m.schema_version}` });
+      } else {
+        const cl = n.value as ClaimRecord;
+        r = await c.query(
           `INSERT INTO raw_claims (tenant_id, claim_key, member_id, record, payload, first_run_id)
            VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
-          [tenantId, (n.value as ClaimRecord).claim_key, (n.value as ClaimRecord).member_id, n.value, row, runId]);
+          [tenantId, cl.claim_key, cl.member_id, cl, row, runId]);
+      }
       if (r.rowCount) fresh++; else dup++;
     }
     const rebuilt = fresh > 0 ? await rebuild(c, tenantId, actor) : await currentCounts(c, tenantId);
@@ -72,7 +85,14 @@ async function currentCounts(c: pg.PoolClient, tenantId: string) {
 
 /** Recompute all golden records for a tenant. Call inside withTenant + the tenant advisory lock. */
 export async function rebuild(c: pg.PoolClient, tenantId: string, actor: string) {
-  const members = (await c.query("SELECT record FROM raw_member_records WHERE tenant_id=$1", [tenantId])).rows.map((r) => r.record as MemberRecord);
+  // Reprocess, don't migrate: golden records are re-derived from the stored raw payloads with the current
+  // normalisers, so v1 history and v2 rows go through one code path. MEMBER_SCHEMAS filters what feeds the merge.
+  const members: MemberRecord[] = [];
+  for (const r of (await c.query("SELECT schema_version, to_char(snapshot_date, 'YYYY-MM-DD') snap, payload FROM raw_member_records WHERE tenant_id=$1", [tenantId])).rows) {
+    if (!config.memberSchemas.has(r.schema_version)) continue;
+    const n = r.schema_version === 2 ? normalizeMemberV2(r.payload) : normalizeMember(r.payload, r.snap);
+    if (n.ok) members.push(n.value);
+  }
   const claims = (await c.query("SELECT record FROM raw_claims WHERE tenant_id=$1", [tenantId])).rows.map((r) => r.record as ClaimRecord);
   const outcomes = (await c.query(
     "SELECT member_id, outcome, to_char(contacted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') contacted_at FROM contact_outcomes WHERE tenant_id=$1",

@@ -30,4 +30,7 @@ export const config = {
   cooldownDays: Number(process.env.COOLDOWN_DAYS ?? 3),
   seedTenant: process.env.SEED_TENANT ?? "", // ingest bundled synthetic files for this tenant on boot
   logLevel: process.env.LOG_LEVEL ?? "info",
+  // Feature flag / rollback switch: which member schemas feed the merge. "v1" = v1-only (pre-cutover behaviour).
+  // Raw rows of every schema are still stored, so flipping the flag back needs no re-ingest.
+  memberSchemas: new Set((process.env.MEMBER_SCHEMAS ?? "v1,v2").split(",").map((x) => Number(x.trim().replace(/^v/i, ""))).filter((n) => n === 1 || n === 2)),
 };

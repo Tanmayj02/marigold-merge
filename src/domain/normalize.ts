@@ -30,9 +30,15 @@ export interface RawClaimRow {
   note?: string | null;
 }
 
+export type SchemaVersion = 1 | 2;
+
 export interface MemberRecord {
   member_id: string;
-  snapshot_date: string; // YYYY-MM-DD, the export's as-of date (event time of the record)
+  schema_version: SchemaVersion;
+  snapshot_date: string; // YYYY-MM-DD: v1 export as-of date, v2 emitted_at date
+  event_at: string; // ISO event time used for "newest wins": v1 = snapshot date 00:00Z, v2 = emitted_at
+  record_version: number | null; // v2 only
+  consent_at: string; // when the opt-out/consent value was last observed or changed
   content_hash: string;
   first_name: string;
   last_name: string;
@@ -138,7 +144,11 @@ export function normalizeMember(row: unknown, snapshotDate: string): Result<Memb
     ok: true,
     value: {
       member_id: r.member_id.trim(),
+      schema_version: 1,
       snapshot_date: snapshotDate,
+      event_at: `${snapshotDate}T00:00:00.000Z`,
+      record_version: null,
+      consent_at: `${snapshotDate}T00:00:00.000Z`,
       content_hash: sha256(canonicalJson({ snapshot_date: snapshotDate, row: r })),
       first_name: r.first_name.trim(),
       last_name: r.last_name.trim(),
@@ -176,6 +186,79 @@ export function normalizeClaim(row: unknown): Result<ClaimRecord> {
       service_date: r.service_date,
       received_date: typeof r.received_date === "string" && ISO_DATE.test(r.received_date) ? r.received_date : null,
       note: r.note ?? null,
+    },
+  };
+}
+
+/** Row as sent by Northstar CareOS schema v2 (see data/schema_v2_changes.md). */
+export interface RawMemberRowV2 {
+  id: string;
+  name?: { given?: string; family?: string } | null;
+  sex?: string | null;
+  birth_year?: number | null;
+  lang?: string | null;
+  contact?: { phone?: string | null; consent?: { outreach?: string | null; updated_at?: string | null } | null } | null;
+  assigned_cm?: string | null;
+  risk?: { score?: number | null } | null;
+  gaps?: { measure?: string; status?: string }[] | null;
+  last_contact?: { at?: string | null; outcome?: string | null } | null;
+  deceased_on?: string | null;
+  record_version?: number | null;
+  emitted_at?: string | null;
+}
+
+export function detectSchema(row: unknown): SchemaVersion | null {
+  if (!row || typeof row !== "object") return null;
+  const r = row as Record<string, unknown>;
+  if (typeof r.member_id === "string") return 1;
+  if (typeof r.id === "string" && r.name && typeof r.name === "object") return 2;
+  return null;
+}
+
+/**
+ * v2 -> the same internal MemberRecord as v1, so merge, idempotency and exclusions are unchanged.
+ * Consent: "granted" = may contact, "revoked" = opted out, anything else/missing = opted out (fail safe).
+ * Gaps: only status "open" counts as open; "closed" is dropped.
+ */
+export function normalizeMemberV2(row: unknown): Result<MemberRecord> {
+  if (!row || typeof row !== "object") return { ok: false, reason: "row_not_object" };
+  const r = row as RawMemberRowV2;
+  const v1Shape = {
+    member_id: r.id,
+    first_name: r.name?.given ?? "",
+    last_name: r.name?.family ?? "",
+    sex: r.sex ?? "",
+    birth_year: r.birth_year as number,
+    preferred_language: r.lang ?? null,
+    phone: r.contact?.phone ?? null,
+    care_manager: r.assigned_cm ?? null,
+    risk_score: r.risk?.score ?? null,
+    open_gaps: (Array.isArray(r.gaps) ? r.gaps : []).filter((g) => String(g?.status ?? "").toLowerCase() === "open").map((g) => String(g.measure)),
+    last_contact_at: r.last_contact?.at ?? null,
+    last_contact_outcome: r.last_contact?.outcome ?? null,
+    outreach_opt_out: null,
+    deceased_date: r.deceased_on ?? null,
+  };
+  const emitted = typeof r.emitted_at === "string" && !Number.isNaN(Date.parse(r.emitted_at)) ? new Date(r.emitted_at).toISOString() : null;
+  if (!emitted) return { ok: false, reason: "missing_emitted_at" };
+  const base = normalizeMember(v1Shape, emitted.slice(0, 10));
+  if (!base.ok) return base;
+  const consentRaw = String(r.contact?.consent?.outreach ?? "").trim().toLowerCase();
+  const issues = base.value.issues.filter((i) => !i.startsWith("opt_out"));
+  if (consentRaw !== "granted" && consentRaw !== "revoked") issues.push("consent_missing_treated_as_revoked");
+  const consentAt = r.contact?.consent?.updated_at && !Number.isNaN(Date.parse(r.contact.consent.updated_at))
+    ? new Date(r.contact.consent.updated_at).toISOString() : emitted;
+  return {
+    ok: true,
+    value: {
+      ...base.value,
+      schema_version: 2,
+      event_at: emitted,
+      record_version: Number.isInteger(r.record_version) ? (r.record_version as number) : null,
+      consent_at: consentAt,
+      opted_out: consentRaw !== "granted",
+      content_hash: sha256(canonicalJson({ schema: 2, row: r })),
+      issues,
     },
   };
 }

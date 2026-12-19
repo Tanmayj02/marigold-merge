@@ -184,7 +184,13 @@ export function buildApp() {
         FROM ingest_runs WHERE tenant_id=$1 ORDER BY started_at DESC LIMIT 10`, [t])).rows;
       const rejected = (await c.query("SELECT run_id, source, row_ref, reason, created_at FROM rejected_rows WHERE tenant_id=$1 ORDER BY id DESC LIMIT 50", [t])).rows;
       const review = (await c.query("SELECT reason, count(*)::int n FROM review_queue WHERE tenant_id=$1 GROUP BY reason", [t])).rows;
-      return { tenant: t, last_ingest: runs[0] ?? null, counts, golden_by_status: byStatus, review_queue: review, recent_runs: runs, recent_rejected_rows: rejected };
+      const bySchema = (await c.query("SELECT 'v' || schema_version AS schema, count(*)::int n FROM raw_member_records WHERE tenant_id=$1 GROUP BY 1 ORDER BY 1", [t])).rows;
+      return { tenant: t, member_schemas_enabled: [...config.memberSchemas].map((v) => `v${v}`), raw_member_rows_by_schema: bySchema, last_ingest: runs[0] ?? null, counts, golden_by_status: byStatus, review_queue: review, recent_runs: runs, recent_rejected_rows: rejected };
+    }));
+    /** Recompute golden records from raw rows (e.g. after flipping MEMBER_SCHEMAS). Idempotent. */
+    api.post("/v1/admin/rebuild", async (req) => withTenant(req.tenantId, async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.tenantId]);
+      return { member_schemas: [...config.memberSchemas].map((v) => `v${v}`), ...(await rebuild(c, req.tenantId, req.actor)) };
     }));
     api.get("/v1/admin/audit", async (req) => withTenant(req.tenantId, async (c) =>
       ({ data: (await c.query("SELECT at, actor, action, entity, detail FROM audit_log WHERE tenant_id=$1 ORDER BY id DESC LIMIT 100", [req.tenantId])).rows })));
@@ -204,6 +210,7 @@ export async function ingestBundled(tenantId: string, actor: string) {
     const page = JSON.parse(readFileSync(new URL(`members_page_${i}.json`, DATA_DIR), "utf8"));
     results.push(await ingest(tenantId, "members", page, `bundled:members_page_${i}.json`, actor));
   }
+  results.push(await ingest(tenantId, "members", JSON.parse(readFileSync(new URL("members_v2_overlap.json", DATA_DIR), "utf8")), "bundled:members_v2_overlap.json", actor));
   results.push(await ingest(tenantId, "claims", JSON.parse(readFileSync(new URL("recent_claims.json", DATA_DIR), "utf8")), "bundled:recent_claims.json", actor));
   return { runs: results };
 }

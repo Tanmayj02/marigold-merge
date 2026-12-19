@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS raw_member_records (
   snapshot_date date NOT NULL, record jsonb NOT NULL, payload jsonb NOT NULL,
   first_run_id uuid NOT NULL, ingested_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, member_id, content_hash));
+ALTER TABLE raw_member_records ADD COLUMN IF NOT EXISTS schema_version int NOT NULL DEFAULT 1;
 CREATE TABLE IF NOT EXISTS raw_claims (
   tenant_id text NOT NULL REFERENCES tenants, claim_key text NOT NULL, member_id text NOT NULL,
   record jsonb NOT NULL, payload jsonb NOT NULL, first_run_id uuid NOT NULL,
