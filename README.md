@@ -75,6 +75,18 @@ Order: (1) not `reached` in the last 3 days, (2) more open gaps first (one call 
 (4) longest since last contact, with never-contacted first, (5) golden_id.
 At kickoff I said "then oldest gap". All gaps share measure year 2026, so the gap's age carries no signal and I used risk score instead.
 
+## Schema v2 cutover (stage 3)
+
+Northstar CareOS moves the member feed to schema v2 (`data/schema_v2_changes.md`). v1 retires after 2026-12-16 23:59 PT. During the overlap, both formats arrive in the same feed.
+
+- **Ingest:** `POST /v1/ingest/members` accepts the v1 page envelope, a bare v2 array, or both formats mixed. The schema is detected per row. `normalizeMemberV2` maps v2 onto the same internal record, so merge, idempotency (v2 key = hash of the row) and exclusions share one code path. The duplicated Rosa Delgado row shows `rows_duplicate: 1`.
+- **Newest wins across schemas:** order by event time (v1 = snapshot date, v2 = `emitted_at`), then `record_version`, then schema version. Example: SYN-M-921154's v2 record (emitted 12-08) loses to the 12-09 v1 snapshot.
+- **Consent moved:** `contact.consent.outreach` `granted` means contactable. `revoked`, missing or unknown means opted out. Per member_id, the *newest consent event* wins (v2 `consent.updated_at` vs the v1 snapshot); a tie means opted out. `deceased` is taken from any version. Example: SYN-M-463635 was revoked on 12-13 and is now excluded.
+- **Gaps:** only `status: open` counts. Ana Velasquez's closed CBP gap is dropped.
+- **Reprocess, not migrate:** golden records are re-derived from the stored raw payloads with the current normalisers, on every ingest, on boot and via `POST /v1/admin/rebuild`. No data migration is needed; one `ALTER TABLE … ADD COLUMN schema_version DEFAULT 1` marks existing rows as v1.
+- **Identity drift:** 4 member_ids carry a different person in v2 (different name, sex and/or birth year). The newest record wins, but each is flagged in `review_queue` and the golden record's `conflicts` (`identity_changed_across_versions`).
+- **Rollback:** set the env var `MEMBER_SCHEMAS=v1` and restart. The boot rebuild then ignores v2 rows (still stored), and output is identical to pre-cutover (112 golden; tested). Set `v1,v2` to roll forward without re-ingesting.
+
 ## Assumptions
 - `snapshot_date` is the event time of a member row. Members missing from a later export are kept and never assumed disenrolled.
 - Unrecognised opt-out values are treated as **opted out** (fail safe) and recorded as a data issue.
