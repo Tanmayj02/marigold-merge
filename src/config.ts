@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 
+const PROD = process.env.NODE_ENV === "production";
+
+/** Dev fallbacks are refused in production so a deploy can never run with the demo keys/secret. */
 function req(name: string, fallback?: string): string {
-  const v = process.env[name] ?? fallback;
+  const v = process.env[name] ?? (PROD ? undefined : fallback);
   if (v === undefined || v === "") throw new Error(`missing env ${name}`);
   return v;
 }
